@@ -20,11 +20,13 @@
     "rr_cancer_inactivity" : 1.09,
     "rr_cancer_bmi" : 1.04,
     "rr_cancer_alcohol" : 1.042,
+    "rr_cancer_pm25" : 1.001,
     "paf_cancer_uv" : 0.077,
     "rr_cvd_smoking" : 1.85,
     "rr_cvd_inactivity" : 1.25,
     "rr_cvd_bmi" : 1.27,
     "rr_cvd_alcohol" : 1.046,
+    "rr_cvd_pm25" : 1.006,
     "paf_cvd_uv" : 0.0
   },
   
@@ -48,7 +50,8 @@
     "smoking" : 1.0,
     "inactivity" : 1.0,
     "bmi" : 1.0,
-    "alcohol" : 1.0
+    "alcohol" : 1.0,
+    "pm25" : 1.0
   }
   
 }

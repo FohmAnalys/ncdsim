@@ -15,7 +15,7 @@ library(ggplot2)
 library(gridExtra)
 library(scales)
 library(stringr)
-
+source("calibrate.R")
 
 ##* FUNCTION DEFINITIONS ******************************************************
 
@@ -480,6 +480,44 @@ validate_ncdsim <- function(
   print(p) 
   
   
+  ##*********************************************
+  ## Incidence rates by year
+  ##*********************************************
+  bi <- read_base_input(paste0(projectroot,'/Input/'))
+  ir <- calculate_incidence_rates(bi$preval,bi$incid)
+  nc_incid <- simdat[,c('year',"age","sex","f_cancer_comorb", 
+                    "f_cvd_comorb","f_pop_cancer","f_pop_comorb","f_pop_cvd")]
+  colnames(nc_incid) <- colnames(incid)
+  
+  nc_preval <- simdat[,c("year","age","sex","s_dead","s_cvd", 
+                     "s_cancer","s_comorb","s_pop")]
+  colnames(nc_preval) <- colnames(bi$preval)
+  ir_nc <- calculate_incidence_rates(nc_preval,nc_incid)
+  
+  tmp <- ir_nc[, .(ir_cancer = mean(ir_cancer), ir_cvd = mean(ir_cvd), ir_comorb = mean(ir_comorb),
+                   ir_cvd_comorb = mean(ir_cvd_cancer), ir_cancer_comorb = mean(ir_cancer_cvd)), 
+               by = year]
+  pdat <- melt(tmp, id.vars = "year")
+  pdat$source <- "NCDSim"
+  
+  
+  
+  tmp = ir[, .(ir_cancer = mean(ir_cancer), ir_cvd = mean(ir_cvd), ir_comorb = mean(ir_comorb),
+               ir_cvd_comorb = mean(ir_cvd_cancer), ir_cancer_comorb = mean(ir_cancer_cvd)), 
+           by = year]
+  tmp <- melt(tmp, id.vars = "year")
+  tmp$source <- "SoS"
+  
+  pdat <- rbindlist(list(pdat, tmp), use.names = TRUE)
+  
+  p <- ggplot(data = pdat, 
+              aes(y = value, x = year, color = variable, linetype = source)) +
+    geom_line(size = 1) +
+    scale_linetype_manual(values = c("NCDSim" = "solid", "SoS" = "dashed")) +
+    ylim(0, NA) +
+    ggtitle("Incidence rates (and validation data from SoS), by year")
+  print(p) 
+  
   
   ##*********************************************
   ## Death rates by year, sex, age and group
@@ -615,10 +653,10 @@ validate_ncdsim <- function(
   ##********************************************
   
   tmp <- simdat[, .(year, sex, age, paf_cvd_smoking, paf_cvd_inactivity,
-                    paf_cvd_bmi, paf_cvd_alcohol, 
+                    paf_cvd_bmi, paf_cvd_alcohol, paf_cvd_pm25,
                     paf_cancer_smoking, paf_cancer_inactivity, 
-                    paf_cancer_bmi, paf_cancer_alcohol, cpaf_diet_cancer,
-                    cpaf_diet_cvd)]
+                    paf_cancer_bmi, paf_cancer_alcohol, paf_cancer_pm25,
+                    cpaf_diet_cancer, cpaf_diet_cvd)]
   pdat <- melt(tmp, id.vars = c("year", "sex", "age"))
   pdat[, grp := fifelse(length(grep("cancer", variable)) > 0, "cancer", "CVD"),
        by = .(year, sex, age, variable)]
