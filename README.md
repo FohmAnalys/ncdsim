@@ -74,6 +74,7 @@ output <- simulate_model(startyear = 2021,
                             cfact_alcohol = 1.0,
                             cfact_inactivity = 1.0,
                             cfact_bmi = 0.5,
+                            cfact_pm25 = 1.0,
                             cfact_uv = 1.0),
                          cfact_food = 
                           c(fruit  = 1.0,

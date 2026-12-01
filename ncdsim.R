@@ -99,6 +99,9 @@ read_data_parameters <- function(filepath = "") {
 
   ## Risk factor prevalence: BMI
   par_prev_bmi <- get_prevalence("prev_bmi.csv")
+  
+  ## Risk factor prevalence: BMI
+  par_prev_pm25 <- get_prevalence("prev_pm25.csv")
 
   # Population counts (2000 - 2120), observed & predicted
   dat_popcounts <- fread(
@@ -180,6 +183,7 @@ read_data_parameters <- function(filepath = "") {
     prev_alcohol = par_prev_alcohol,
     prev_inactivity = par_prev_inactivity,
     prev_bmi = par_prev_bmi,
+    prev_pm25 = par_prev_pm25,
     popcounts = dat_popcounts,
     prevalence_cancer = par_prevalence_cancer,
     prevalence_cvd = par_prevalence_cvd,
@@ -224,16 +228,19 @@ model <- function(time, stocks, auxs) {
   prev_inactivity <- auxs[["prev_inactivity"]]
   prev_bmi <- auxs[["prev_bmi"]]
   prev_alcohol <- auxs[["prev_alcohol"]]
+  prev_pm25 <- auxs[["prev_pm25"]]
 
   rr_cancer_smoking <- auxs[["rr_cancer_smoking"]]
   rr_cancer_inactivity <- auxs[["rr_cancer_inactivity"]]
   rr_cancer_bmi <- auxs[["rr_cancer_bmi"]]
   rr_cancer_alcohol <- auxs[["rr_cancer_alcohol"]]
+  rr_cancer_pm25 <- auxs[["rr_cancer_pm25"]]
 
   comm_smoking <- auxs[["comm_smoking"]]
   comm_inactivity <- auxs[["comm_inactivity"]]
   comm_bmi <- auxs[["comm_bmi"]]
   comm_alcohol <- auxs[["comm_alcohol"]]
+  comm_pm25 <- auxs[["comm_pm25"]]
 
   cpaf_diet_cancer <- auxs[["cpaf_diet_cancer"]]
   paf_cancer_uv <- auxs[["paf_cancer_uv"]]
@@ -246,6 +253,7 @@ model <- function(time, stocks, auxs) {
   rr_cvd_inactivity <- auxs[["rr_cvd_inactivity"]]
   rr_cvd_bmi <- auxs[["rr_cvd_bmi"]]
   rr_cvd_alcohol <- auxs[["rr_cvd_alcohol"]]
+  rr_cvd_pm25 <- auxs[["rr_cvd_pm25"]]
 
   cpaf_diet_cvd <- auxs[["cpaf_diet_cvd"]]
   paf_cvd_uv <- auxs[["paf_cvd_uv"]]
@@ -272,14 +280,17 @@ model <- function(time, stocks, auxs) {
     prev_inactivity,
     prev_bmi,
     prev_alcohol,
+    prev_pm25,
     rr_smoking,
     rr_inactivity,
     rr_bmi,
     rr_alcohol,
+    rr_pm25,
     comm_smoking,
     comm_inactivity,
     comm_bmi,
     comm_alcohol,
+    comm_pm25,
     cpaf_diet,
     calibration,
     paf_other
@@ -288,12 +299,14 @@ model <- function(time, stocks, auxs) {
     paf_inactivity <- paf(prev_inactivity, rr_inactivity)
     paf_bmi <- paf(prev_bmi, rr_bmi)
     paf_alcohol <- paf(prev_alcohol, rr_alcohol)
+    paf_pm25 <- paf(prev_pm25, rr_pm25)
 
     p_pop_0_nm <- 1 -
       (1 - comm_smoking * paf_smoking) *
         (1 - comm_inactivity * paf_inactivity) *
         (1 - comm_bmi * paf_bmi) *
         (1 - comm_alcohol * paf_alcohol) *
+      (1 - comm_pm25 * paf_pm25) *
       (1 - paf_uv)
 
     p_pop_0 <- 1 - (1 - cpaf_diet) * (1 - p_pop_0_nm)
@@ -304,6 +317,7 @@ model <- function(time, stocks, auxs) {
       paf_inactivity = paf_inactivity,
       paf_bmi = paf_bmi,
       paf_alcohol = paf_alcohol,
+      paf_pm25 = paf_pm25,
       paf_uv = paf_uv,
       p_pop_0 = p_pop_0,
       p_pop = p_pop
@@ -332,14 +346,17 @@ model <- function(time, stocks, auxs) {
     prev_inactivity,
     prev_bmi,
     prev_alcohol,
+    prev_pm25,
     rr_cancer_smoking,
     rr_cancer_inactivity,
     rr_cancer_bmi,
     rr_cancer_alcohol,
+    rr_cancer_pm25,
     comm_smoking,
     comm_inactivity,
     comm_bmi,
     comm_alcohol,
+    comm_pm25,
     cpaf_diet_cancer,
     calibration_cancer,
     paf_cancer_other
@@ -349,6 +366,7 @@ model <- function(time, stocks, auxs) {
   paf_cancer_inactivity <- cancer_paf$paf_inactivity
   paf_cancer_bmi <- cancer_paf$paf_bmi
   paf_cancer_alcohol <- cancer_paf$paf_alcohol
+  paf_cancer_pm25 <- cancer_paf$paf_pm25
   paf_cancer_uv <- cancer_paf$paf_uv
   p_pop_cancer_0 <- cancer_paf$p_pop_0
   p_pop_cancer <- cancer_paf$p_pop
@@ -364,14 +382,17 @@ model <- function(time, stocks, auxs) {
     prev_inactivity,
     prev_bmi,
     prev_alcohol,
+    prev_pm25,
     rr_cvd_smoking,
     rr_cvd_inactivity,
     rr_cvd_bmi,
     rr_cvd_alcohol,
+    rr_cvd_pm25,
     comm_smoking,
     comm_inactivity,
     comm_bmi,
     comm_alcohol,
+    comm_pm25,
     cpaf_diet_cvd,
     calibration_cvd,
     paf_cvd_other
@@ -382,6 +403,7 @@ model <- function(time, stocks, auxs) {
   paf_cvd_inactivity <- cvd_paf$paf_inactivity
   paf_cvd_bmi <- cvd_paf$paf_bmi
   paf_cvd_alcohol <- cvd_paf$paf_alcohol
+  paf_cvd_pm25 <- cvd_paf$paf_pm25
   paf_cvd_uv <- cvd_paf$paf_uv
   p_pop_cvd_0 <- cvd_paf$p_pop_0
   p_pop_cvd <- cvd_paf$p_pop
@@ -391,9 +413,35 @@ model <- function(time, stocks, auxs) {
   f_cvd_dead <- s_cvd * dr_cvd
 
   # Comorbidity flows
+  # The direct healthy->comorbidity flow represents people who acquire
+  # BOTH diseases within the same timestep (observed as healthy_comorb
+  # in flows.csv, ~24% of all comorbidity onsets). Its factor-driven
+  # part must respond to the relative change of BOTH disease risks (a
+  # joint probability), and people "released" from the joint flow by a
+  # one-sided risk reduction must re-appear as single-disease onsets:
+  # eliminating a CVD-only factor (e.g. salt) moves people from
+  # healthy->comorb to healthy->cancer only, and eliminating a
+  # cancer-only factor (e.g. UV) moves them to healthy->cvd only.
+  #   C = p_pop_cancer_0 * calibration_cancer  # cancer marginal (factors)
+  #   V = p_pop_cvd_0    * calibration_cvd     # cvd marginal (factors)
+  #   J = p_pop_cancer_0 * p_pop_cvd_0 * calibration_comorb # joint (factors)
+  #   f_pop_cancer = s_pop * (C - J + paf_cancer_other) # cancer only
+  #   f_pop_cvd    = s_pop * (V - J + paf_cvd_other)    # cvd only
+  #   f_pop_comorb = s_pop * (J + paf_comorb_other)     # joint
+  # Marginals are conserved: total cancer onsets (cancer only + joint)
+  # equal C + paf_cancer_other and are invariant to CVD-side changes,
+  # and vice versa. paf_*_other are calibrated in calculate_paf_other()
+  # (calibrate.R) so that baseline flows match the observed incidence
+  # rates exactly; calibration_comorb is 0 outside the comorbidity age
+  # window, so J vanishes there.
   #p_pop_comorb_0 <- max(p_pop_cancer_0, p_pop_cvd_0)
-  p_pop_comorb_0 <- min(p_pop_cancer_0, p_pop_cvd_0)
-  p_pop_comorb <- p_pop_comorb_0 * calibration_comorb + paf_comorb_other
+  #p_pop_comorb_0 <- min(p_pop_cancer_0, p_pop_cvd_0)
+  j_risk <- p_pop_cancer_0 * p_pop_cvd_0 * calibration_comorb
+  p_pop_cancer <- p_pop_cancer - j_risk
+  p_pop_cvd <- p_pop_cvd - j_risk
+  p_pop_comorb <- j_risk + paf_comorb_other
+  f_pop_cancer <- s_pop * p_pop_cancer
+  f_pop_cvd <- s_pop * p_pop_cvd
   f_pop_comorb <- s_pop * p_pop_comorb
   f_cancer_comorb <- s_cancer *
     (p_pop_cvd_0 * calibration_cancer_comorb + paf_cancer_comorb_other)
@@ -491,6 +539,7 @@ model <- function(time, stocks, auxs) {
       heal_comorb_pop = heal_comorb_pop,
       heal_comorb_cancer = heal_comorb_cancer,
       heal_comorb_cvd = heal_comorb_cvd,
+      prev_pm25 = prev_pm25,
       prev_alcohol = prev_alcohol,
       prev_bmi = prev_bmi,
       prev_smoking = prev_smoking,
@@ -499,6 +548,7 @@ model <- function(time, stocks, auxs) {
       paf_cvd_inactivity = paf_cvd_inactivity,
       paf_cvd_bmi = paf_cvd_bmi,
       paf_cvd_alcohol = paf_cvd_alcohol,
+      paf_cvd_pm25 = paf_cvd_pm25,
       paf_cvd_uv = paf_cvd_uv,
       cpaf_diet_cvd = cpaf_diet_cvd,
       p_pop_cvd = p_pop_cvd,
@@ -506,6 +556,7 @@ model <- function(time, stocks, auxs) {
       paf_cancer_inactivity = paf_cancer_inactivity,
       paf_cancer_bmi = paf_cancer_bmi,
       paf_cancer_alcohol = paf_cancer_alcohol,
+      paf_cancer_pm25 = paf_cancer_pm25,
       paf_cancer_uv = paf_cancer_uv,
       cpaf_diet_cancer = cpaf_diet_cancer,
       p_pop_cancer = p_pop_cancer,
@@ -993,7 +1044,8 @@ initialize_simulation_data <- function(
       "prev_alcohol",
       "prev_bmi",
       "prev_smoking",
-      "prev_inactivity"
+      "prev_inactivity",
+      "prev_pm25"
     ) := as.numeric(NA)
   ]
 
@@ -1004,6 +1056,7 @@ initialize_simulation_data <- function(
       "paf_cvd_inactivity",
       "paf_cvd_bmi",
       "paf_cvd_alcohol",
+      "paf_cvd_pm25",
       "paf_cvd_uv",
       "cpaf_diet_cvd",
       "p_pop_cvd",
@@ -1011,6 +1064,7 @@ initialize_simulation_data <- function(
       "paf_cancer_inactivity",
       "paf_cancer_bmi",
       "paf_cancer_alcohol",
+      "paf_cancer_pm25",
       "paf_cancer_uv",
       "cpaf_diet_cancer",
       "p_pop_cancer",
@@ -1145,6 +1199,7 @@ create_avec <- function(
   prev_alcohol,
   prev_inactivity,
   prev_bmi,
+  prev_pm25,
   prev_diet,
   heal_rate,
   const,
@@ -1268,6 +1323,18 @@ create_avec <- function(
         1,
         cfact_endyear,
         unname(cfact["cfact_bmi"])
+      ),
+    1
+  )
+
+  prev_pm25 <- pmin(
+    prev_pm25[.(FINISH, sex_, age_), prev] *
+      piecewise(
+        FINISH,
+        cfact_startyear,
+        1,
+        cfact_endyear,
+        unname(cfact["cfact_pm25"])
       ),
     1
   )
@@ -1421,6 +1488,7 @@ create_avec <- function(
     prev_alcohol = prev_alcohol,
     prev_inactivity = prev_inactivity,
     prev_bmi = prev_bmi,
+    prev_pm25 = prev_pm25,
     prev_diet_use = prev_diet_use,
     cpaf_diet_cancer = cpaf_diet_cancer,
     cpaf_diet_cvd = cpaf_diet_cvd,
@@ -1574,7 +1642,8 @@ create_update_row <- function(
       "prev_alcohol",
       "prev_bmi",
       "prev_smoking",
-      "prev_inactivity"
+      "prev_inactivity",
+      "prev_pm25"
     )
   ]
 
@@ -1966,6 +2035,7 @@ simulate_model <- function(
     cfact_alcohol = 1.0,
     cfact_inactivity = 1.0,
     cfact_bmi = 1.0,
+    cfact_pm25 = 1.0,
     cfact_uv = 1.0
   ),
 
@@ -2091,6 +2161,11 @@ simulate_model <- function(
     .(prev),
     keyby = .(year, sex, age)
   ]
+  prev_pm25_dt <- dat_par$prev_pm25[
+    year %between% c(startyear, endyear),
+    .(prev),
+    keyby = .(year, sex, age)
+  ]
   prev_diet_dt <- dat_par$prev_diet
   # Loop over years
   for (starttime in (startyear + 1):endyear) {
@@ -2123,16 +2198,19 @@ simulate_model <- function(
       ]),
       rr_cancer_bmi = unname(baseline_parameters$rr["rr_cancer_bmi"]),
       rr_cancer_alcohol = unname(baseline_parameters$rr["rr_cancer_alcohol"]),
+      rr_cancer_pm25 = unname(baseline_parameters$rr["rr_cancer_pm25"]),
       rr_cvd_smoking = unname(baseline_parameters$rr["rr_cvd_smoking"]),
       rr_cvd_inactivity = unname(baseline_parameters$rr["rr_cvd_inactivity"]),
       rr_cvd_bmi = unname(baseline_parameters$rr["rr_cvd_bmi"]),
       rr_cvd_alcohol = unname(baseline_parameters$rr["rr_cvd_alcohol"]),
+      rr_cvd_pm25 = unname(baseline_parameters$rr["rr_cvd_pm25"]),
       paf_cancer_uv = unname(baseline_parameters$rr["paf_cancer_uv"]),
       paf_cvd_uv = unname(baseline_parameters$rr["paf_cvd_uv"]),
       comm_smoking = unname(baseline_parameters$communalities["smoking"]),
       comm_alcohol = unname(baseline_parameters$communalities["alcohol"]),
       comm_bmi = unname(baseline_parameters$communalities["bmi"]),
-      comm_inactivity = unname(baseline_parameters$communalities["inactivity"])
+      comm_inactivity = unname(baseline_parameters$communalities["inactivity"]),
+      comm_pm25 = unname(baseline_parameters$communalities["pm25"])
     )
     # Does not depend on age/sex
     #cat("Calculating cfact_food_use\n")
@@ -2173,6 +2251,7 @@ simulate_model <- function(
           prev_smoking_dt,
           prev_alcohol_dt,
           prev_inactivity_dt,
+          prev_pm25_dt,
           prev_bmi_dt,
           prev_diet_dt,
           calibration_results$heal_rate,

@@ -299,19 +299,22 @@ read_prevalences <- function(input_path, list_of_years) {
   prev_bmi <- fread(paste0(input_path, "prev_bmi.csv"), sep = ";")
   prev_alcohol <- fread(paste0(input_path, "prev_alcohol.csv"), sep = ";")
   prev_inactivity <- fread(paste0(input_path, "prev_inactivity.csv"), sep = ";")
+  prev_pm25 <- fread(paste0(input_path, "prev_pm25.csv"), sep = ";")
 
   filter_cols <- c(c("sex", "age"), as.character(list_of_years))
   prev_bmi <- prev_bmi[, ..filter_cols]
   prev_alcohol <- prev_alcohol[, ..filter_cols]
   prev_inactivity <- prev_inactivity[, ..filter_cols]
   prev_smoking <- prev_smoking[, ..filter_cols]
+  prev_pm25 <- prev_pm25[, ..filter_cols]
   return(
     list(
       food_prevalences = food_prevalences,
       prev_alcohol = prev_alcohol,
       prev_inactivity = prev_inactivity,
       prev_smoking = prev_smoking,
-      prev_bmi = prev_bmi
+      prev_bmi = prev_bmi,
+      prev_pm25 = prev_pm25
     )
   )
 }
@@ -368,7 +371,7 @@ calculate_cpafs_per_year <- function(
   base_year <- as.character(base_year)
   # --- 1. Stack and reshape all prevalence tables ---
   prev_stacked <- rbindlist(
-    lapply(c("alcohol", "smoking", "bmi", "inactivity"), function(factor) {
+    lapply(c("alcohol", "smoking", "bmi", "inactivity", "pm25"), function(factor) {
       dt <- prevalences[[(paste0("prev_", factor))]]
       dt[, factor := factor]
     }),
@@ -384,8 +387,8 @@ calculate_cpafs_per_year <- function(
 
   # --- 2. Prepare risk factor parameters (cancer + CVD) ---
   risk_factor_params <- data.table(
-    factor = rep(c("alcohol", "smoking", "bmi", "inactivity"), each = 2),
-    ncd = rep(c("cancer", "cvd"), times = 4),
+    factor = rep(c("alcohol", "smoking", "bmi", "inactivity", "pm25"), each = 2),
+    ncd = rep(c("cancer", "cvd"), times = 5),
     rr = c(
       rr["rr_cancer_alcohol"],
       rr["rr_cvd_alcohol"],
@@ -394,10 +397,12 @@ calculate_cpafs_per_year <- function(
       rr["rr_cancer_bmi"],
       rr["rr_cvd_bmi"],
       rr["rr_cancer_inactivity"],
-      rr["rr_cvd_inactivity"]
+      rr["rr_cvd_inactivity"],
+      rr["rr_cancer_pm25"],
+      rr["rr_cvd_pm25"]
     ),
     communality = rep(
-      as.numeric(communalities[c("alcohol", "smoking", "bmi", "inactivity")]),
+      as.numeric(communalities[c("alcohol", "smoking", "bmi", "inactivity", "pm25")]),
       each = 2
     )
   )
@@ -455,12 +460,18 @@ calculate_cpafs_per_year <- function(
   paf_cancer <- cpaf_combined[ncd == "cancer", .(sex, age, year, cpaf)]
   paf_cvd <- cpaf_combined[ncd == "cvd", .(sex, age, year, cpaf)]
 
+  # Comorbidity PAF = joint probability of the two disease PAFs: the
+  # factor-driven healthy->comorbidity onset rate must respond to the
+  # relative change of BOTH the cancer and the CVD risk. Mirrors the
+  # j_risk = p_pop_cancer_0 * p_pop_cvd_0 * calibration_comorb term in
+  # model() (ncdsim.R).
   paf_comorb <- merge(
     paf_cancer[, .(sex, age, year, cpaf_cancer = cpaf)],
     paf_cvd[, .(sex, age, year, cpaf_cvd = cpaf)],
     by = c("sex", "age", "year")
 #  )[, cpaf := pmax(cpaf_cancer, cpaf_cvd)]
-  )[, cpaf := pmin(cpaf_cancer, cpaf_cvd)]
+#  )[, cpaf := pmin(cpaf_cancer, cpaf_cvd)]
+  )[, cpaf := cpaf_cancer * cpaf_cvd]
   paf_comorb <- paf_comorb[, .(sex, age, year, cpaf)]
   
   cpaf_cvd_mean <- paf_cvd[, {
@@ -654,24 +665,34 @@ calculate_paf_other <- function(
     on = c("year", "sex", "age") # Join PAF comorb (dynamic)
   ]
 
+  # NOTE: the factor-driven joint onset term J = const_comorb *
+  # paf_comorb is subtracted from the single-disease onset rates in
+  # model() (ncdsim.R), so that people released from the joint flow by
+  # a one-sided risk reduction re-appear as single-disease onsets. J is
+  # therefore added back here, so that the single-disease rates still
+  # match the observed incidence rates exactly. const_comorb is 0
+  # outside the comorbidity age window, so the added term vanishes there.
+
   # --- Cancer ---
   paf_other[
     age >= age_min_cancer & age <= age_max_cancer,
-    cpaf_cancer := ir_cancer - const_cancer * paf_cancer
+    cpaf_cancer := ir_cancer - const_cancer * paf_cancer +
+      const_comorb * paf_comorb
   ]
   paf_other[
     age < age_min_cancer | age > age_max_cancer,
-    cpaf_cancer := ir_cancer
+    cpaf_cancer := ir_cancer + const_comorb * paf_comorb
   ]
 
   # --- CVD ---
   paf_other[
     age >= age_min_cvd & age <= age_max_cvd,
-    cpaf_cvd := ir_cvd - const_cvd * paf_cvd
+    cpaf_cvd := ir_cvd - const_cvd * paf_cvd +
+      const_comorb * paf_comorb
   ]
   paf_other[
     age < age_min_cvd | age > age_max_cvd,
-    cpaf_cvd := ir_cvd
+    cpaf_cvd := ir_cvd + const_comorb * paf_comorb
   ]
 
   # --- Cancer + CVD (comorbidity) ---

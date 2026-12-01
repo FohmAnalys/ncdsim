@@ -165,7 +165,11 @@ label_slider_uv <- switch(lang, "eng" = "UV radiation", "swe" = "UV-strålning")
 info_text_uv <- switch(lang, 
                         "eng" = "Total exposure to UV radiation linked to cancer",
                         "swe" = "Total exponering mot UV-strålning kopplad till cancer")
-
+label_slider_pm25 <- switch(lang, "eng" = "Small particle air pollution",
+                                                 "swe" = "Luftföroreningar, små partiklar")
+info_text_pm25 <- switch(lang,
+                                                 "eng" = "Mean annual PM 2.5 > 5 µg / m³",
+                                                 "swe" = "Årsmedelvärde av PM 2,5 > 5 µg / m³")
 label_slider_fruit <- switch(lang, "eng" = "Fruit", "swe" = "Frukt")
 info_text_fruit <- switch(lang, 
                           "eng" = "Eats < 200 g fruit per day",
@@ -201,6 +205,7 @@ baseline_slider_names <-
     "cfact_inactivity_1",
     "cfact_bmi_1",
     "cfact_uv_1",
+    "cfact_pm25_1",
     "cfact_fruit_1",
     "cfact_wholegrains_1",
     "cfact_greens_1",
@@ -220,6 +225,7 @@ scenario_slider_names <-
     "cfact_inactivity_",
     "cfact_bmi_",
     "cfact_uv_",
+    "cfact_pm25_",
     "cfact_fruit_",
     "cfact_wholegrains_",
     "cfact_greens_",
@@ -405,10 +411,12 @@ all_var_names <- c(
   "prev_bmi",
   "prev_smoking",
   "prev_inactivity",
+  "prev_pm25",
   "paf_cvd_smoking",
   "paf_cvd_inactivity",
   "paf_cvd_bmi",
   "paf_cvd_alcohol",
+  "paf_cvd_pm25",
   "paf_cvd_uv",
   "cpaf_diet_cvd",
   "p_pop_cvd",
@@ -416,6 +424,7 @@ all_var_names <- c(
   "paf_cancer_inactivity",
   "paf_cancer_bmi",
   "paf_cancer_alcohol",
+  "paf_cancer_pm25",
   "paf_cancer_uv",
   "cpaf_diet_cancer",
   "p_pop_cancer",
@@ -486,7 +495,8 @@ var_list  <- switch(lang,
                           "Alcohol" = "s_alcohol",
                           "Overweight" = "s_bmi",
                           "Smoking" = "s_smoking",
-                          "Insufficient physical inactivity" = "s_inactivity"),
+                          "Insufficient physical inactivity" = "s_inactivity",
+                          "Air pollution (PM 2.5)" = "s_pm25"),
                         "Dietary risk factors" = c(
                           "Fruit" = "s_fruit",
                           "Wholegrains" = "s_wholegrains",
@@ -525,7 +535,8 @@ var_list  <- switch(lang,
                           "Alkohol" = "s_alcohol",
                           "Övervikt" = "s_bmi",
                           "Rökning" = "s_smoking",
-                          "Otillräcklig fysisk aktivitet" = "s_inactivity"),
+                          "Otillräcklig fysisk aktivitet" = "s_inactivity",
+                          "Luftföroreningar (PM 2,5)" = "s_pm25"),
                         "Riskfaktorer, kost" = c(
                           "Frukt" = "s_fruit",
                           "Fullkorn" = "s_wholegrains",
@@ -568,6 +579,7 @@ var_labels  <- switch(lang,
                           "s_bmi" = "Persons in risk group",
                           "s_smoking" = "Persons in risk group",
                           "s_inactivity" = "Persons in risk group",
+                          "s_pm25" = "Persons in risk group",
                           "s_fruit" = "Persons in risk group",
                           "s_wholegrains" = "Persons in risk group",
                           "s_greens" = "Persons in risk group",
@@ -601,6 +613,7 @@ var_labels  <- switch(lang,
                           "s_bmi" = "Personer i riskgrupp",
                           "s_smoking" = "Personer i riskgrupp",
                           "s_inactivity" = "Personer i riskgrupp",
+                          "s_pm25" = "Personer i riskgrupp",
                           "s_fruit" = "Personer i riskgrupp",
                           "s_wholegrains" = "Personer i riskgrupp",
                           "s_greens" = "Personer i riskgrupp",
@@ -771,7 +784,8 @@ run_scen <- function(scen, input, sim_status, baseline_active,
         cfact_alcohol = input[[paste0("cfact_alcohol_", scen)]],
         cfact_inactivity = input[[paste0("cfact_inactivity_", scen)]],
         cfact_bmi = input[[paste0("cfact_bmi_", scen)]],
-        cfact_uv = input[[paste0("cfact_uv_", scen)]]
+        cfact_uv = input[[paste0("cfact_uv_", scen)]],
+        cfact_pm25 = input[[paste0("cfact_pm25_", scen)]]
       ),
       cfact_food = c(
         fruit = input[[paste0("cfact_fruit_", scen)]],
@@ -967,6 +981,7 @@ create_plot <- function(dat_list, plot_type, var_to_plot, group, measure, years,
   dat_wide[, s_bmi := prev_bmi * pop_total]
   dat_wide[, s_smoking := prev_smoking * pop_total]
   dat_wide[, s_inactivity := prev_inactivity * pop_total]
+  dat_wide[, s_pm25 := prev_pm25 * pop_total]
   
   dat_wide[, s_fruit := prev_fruit * pop_total]
   dat_wide[, s_wholegrains := prev_wholegrains * pop_total]
@@ -1516,6 +1531,10 @@ bsCollapse(id = "risk-factors-baseline",
                            risk_factor_slider("cfact_uv_1",
                                               label = label_slider_uv,
                                               info_text = info_text_uv
+                           ),
+                           risk_factor_slider("cfact_pm25_1",
+                                              label = label_slider_pm25,
+                                              info_text = info_text_pm25
                            )
                            
            ), # end bsCollapsePanel("Non-dietary"
@@ -2381,6 +2400,11 @@ bsCollapsePanel(paste0("(+) Scenario ", scen),
                                             paste0("cfact_uv_", scen),
                                             label = label_slider_uv,
                                             info_text = info_text_uv
+                                          ),
+                                          risk_factor_slider(
+                                            paste0("cfact_pm25_", scen),
+                                            label = label_slider_pm25,
+                                            info_text = info_text_pm25
                                           )
                           ), # end bsCollapsePanel("Non-dietary"
                           bsCollapsePanel(switch(lang, 
